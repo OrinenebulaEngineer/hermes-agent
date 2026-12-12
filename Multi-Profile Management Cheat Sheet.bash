@@ -1,6 +1,38 @@
 
     
   
+#!/usr/bin/env bash
+# Hermes Gateway | دستورات ضروری (همه کامنت هستند؛ فقط دستور لازم را کپی کن)
+
+# 1. Profiles
+# hermes profile create alice       # ساخت پروفایل
+# hermes profile list               # وضعیت پروفایل‌ها
+# hermes -p alice chat              # چت مستقیم، بدون Gateway
+
+# 2. Host Gateway (default)
+# hermes gateway install            # نصب سرویس مدیریت‌شده
+# hermes gateway start              # شروع Gateway مرکزی
+# hermes gateway stop               # توقف Gateway مرکزی (سرویس همچنان نصب است)
+# hermes gateway uninstall          # حذف سرویس systemd، نه خود Hermes و پروفایل‌ها
+# hermes gateway restart            # ری‌استارت Gateway مرکزی و قطع موقت پروفایل‌های مشترک
+# hermes gateway status             # وضعیت، PID و آدرس API
+# hermes gateway list               # نمایش Gatewayها و پروفایل‌ها
+# hermes gateway run                # نصب مستقیم: اجرای دستی در foreground؛ ابتدا سرویس را stop کن
+# Ctrl+C                            # توقف اجرای دستی؛ ترمینال در اختیار Gateway است
+# --all فقط Host را مدیریت می‌کند، نه Gatewayهای مستقل.
+
+# 3. Multiplexer | یک Gateway برای چند پروفایل
+# ~/.hermes/config.yaml (default):
+# gateway:
+#   multiplex_profiles: true
+# unset: فعال‌سازی مشروط به Preflight؛ true صریح: عبور از Preflight.
+# false منسوخ است؛ standalone همچنان استثناست.
+# hermes gateway migrate --multiplex  # ادغام Gatewayهای مستقل در Host
+
+# 4. Parking | کنترل یک پروفایل تحت Multiplexer
+# hermes -p bob gateway stop        # Park؛ ساخت gateway.parked
+# hermes -p bob gateway start       # Unpark؛ حذف marker
+# hermes -p bob gateway restart     # خواندن مجدد config؛ اگر Parked باشد، Unpark می‌شود
 # ~/.hermes/profiles/bob/gateway.parked  # marker بعد از Restart کل Host باقی می‌ماند
 # Host هر 30 ثانیه بررسی می‌کند؛ default قابل Park نیست.
 
@@ -49,5 +81,3 @@
 # در حالت دوم، خروج Gateway باعث خروج کانتینر می‌شود؛ restart policy داکر مستقل است.
 # -d مربوط به اتصال ترمینال Docker است؛ --no-supervise مربوط به نظارت s6 بر Gateway است.
 # Dashboard: Volume مشترک + pid: "service:gateway" برای تشخیص وضعیت Gateway.
-
-
