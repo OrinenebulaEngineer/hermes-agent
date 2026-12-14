@@ -299,3 +299,41 @@
 # وضعیت آزمایش در Docker:
 # Hot-serving / Profile Routes / Shared Bot: NOT VERIFIED
 # مطالب این بخش براساس مستندات رسمی Hermes هستند.
+
+# 20. Profile Alias | میانبر دستورات پروفایل
+
+# bob gateway status                 # معادل hermes -p bob gateway status
+# bob gateway start                  # معادل hermes -p bob gateway start
+# command -v bob                     # بررسی وجود Alias در PATH
+#
+# Alias رفتار Gateway را تغییر نمی‌دهد.
+# اگر Alias در PATH نبود، از hermes -p bob استفاده کن.
+# برای default از hermes gateway <action> استفاده کن.
+
+
+# 21. Service Files | محل ثبت سرویس‌ها
+
+# Linux / systemd:
+# ~/.config/systemd/user/hermes-gateway.service
+# ~/.config/systemd/user/hermes-gateway-bob.service
+
+# macOS / launchd:
+# ~/Library/LaunchAgents/ai.hermes.gateway.plist
+# ~/Library/LaunchAgents/ai.hermes.gateway-bob.plist
+
+# Docker / s6:
+# /run/hermes-service/gateway-default/
+# /run/hermes-service/gateway-bob/
+
+# وجود Service File یا Service Slot به معنی اجرای Gateway نیست.
+
+
+# 22. Bulk Gateway Management | مدیریت دسته‌جمعی
+
+# hermes-gateways: یک Shell Wrapper پیشنهادی در مستندات است.
+# دستور داخلی Hermes نیست و باید توسط کاربر ساخته شود.
+# مسیر پیشنهادی: ~/.local/bin/hermes-gateways
+# فقط برای معماری Gatewayهای مستقل کاربرد دارد.
+# فهرست پروفایل‌ها در Wrapper به‌صورت دستی تعریف می‌شود.
+# در Multiplexer نیازی به Wrapper و حلقه روی پروفایل‌ها نیست.
+# Gateway مرکزی را با start / stop / restart مدیریت کن.
