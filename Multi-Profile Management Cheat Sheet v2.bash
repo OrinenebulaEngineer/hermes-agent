@@ -337,3 +337,70 @@
 # فهرست پروفایل‌ها در Wrapper به‌صورت دستی تعریف می‌شود.
 # در Multiplexer نیازی به Wrapper و حلقه روی پروفایل‌ها نیست.
 # Gateway مرکزی را با start / stop / restart مدیریت کن.
+
+# 23. Viewing Logs | مشاهده لاگ‌های مستقل پروفایل‌ها
+
+# hermes logs -f                       # مشاهده زنده لاگ Default
+# hermes -p bob logs -f                # مشاهده زنده لاگ Bob
+# hermes logs --help                   # فیلترها، Levelها و خروجی JSON
+
+# Native | نصب مستقیم:
+# tail -f ~/.hermes/logs/gateway.log
+# tail -f ~/.hermes/logs/gateway.error.log
+# tail -f ~/.hermes/profiles/bob/logs/gateway.log
+# tail -f ~/.hermes/profiles/bob/logs/gateway.error.log
+
+# Docker:
+# tail -f /opt/data/logs/gateway.log
+# tail -f /opt/data/logs/gateway.error.log
+# tail -f /opt/data/profiles/bob/logs/gateway.log
+# tail -f /opt/data/profiles/bob/logs/gateway.error.log
+
+# مشاهده هم‌زمان لاگ تمام پروفایل‌ها:
+# tail -f /opt/data/logs/gateway.log /opt/data/profiles/*/logs/gateway.log
+
+# Gateway Process مشترک است؛ Logهای Agentها مستقل هستند.
+# Logهای داخلی Hermes با Logهای Supervisor نوع s6 تفاوت دارند.
+# Ctrl+C فقط نمایش زنده Log را متوقف می‌کند، نه Gateway.
+
+
+# 24. Service Discovery | شناسایی سرویس‌های ثبت‌شده
+
+# systemctl --user list-units 'hermes-gateway*'
+# Linux: مشاهده Unitهای بارگذاری‌شده Hermes
+
+# systemctl --user list-unit-files 'hermes-gateway*'
+# Linux: مشاهده فایل سرویس‌های نصب‌شده
+
+# launchctl list | grep hermes
+# macOS: مشاهده PID و Label سرویس‌ها
+
+
+# 25. Profile Configuration | تنظیمات مستقل Agent
+
+# Native Default: ~/.hermes/
+# Native Named:   ~/.hermes/profiles/bob/
+# Docker Default: /opt/data/
+# Docker Named:   /opt/data/profiles/bob/
+
+# .env         : API Keys، Bot Tokens و Environment
+# config.yaml  : Model، Provider، Toolsets و Gateway
+# SOUL.md      : Personality و System Prompt
+
+# hermes config                     # مشاهده تنظیمات Default
+# hermes -p bob config              # مشاهده تنظیمات Bob
+# hermes -p bob config --help       # راهنمای دستورات تنظیمات
+
+# chmod 600 /opt/data/profiles/bob/.env
+# محدود کردن دسترسی فایل اعتبارنامه‌ها به مالک فایل
+
+# طبق مستندات ارسالی:
+# hermes config set model.model anthropic/claude-sonnet-4
+# bob config set model.model openai/gpt-5
+
+# در آزمایش قبلی ما برای مدل vLLM:
+# hermes -p bob config set model.default qwen
+
+# نام کلید Model را متناسب با نسخه و ساختار کانفیگ بررسی کن.
+# پس از تغییر .env یا config.yaml، Gateway مربوطه را Restart کن.
+# فایل‌های .env و اعتبارنامه‌ها را در GitHub قرار نده.
