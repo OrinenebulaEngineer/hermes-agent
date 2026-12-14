@@ -1,72 +1,13 @@
 
     
   
-#!/usr/bin/env bash
-# Hermes Gateway | دستورات ضروری (همه کامنت هستند؛ فقط دستور لازم را کپی کن)
-
-# 1. Profiles
-# hermes profile create alice       # ساخت پروفایل
-# hermes profile list               # وضعیت پروفایل‌ها
-# hermes -p alice chat              # چت مستقیم، بدون Gateway
-
-# 2. Host Gateway (default)
-# hermes gateway install            # نصب سرویس مدیریت‌شده
-# hermes gateway start              # شروع Gateway مرکزی
-# hermes gateway stop               # توقف Gateway مرکزی (سرویس همچنان نصب است)
-# hermes gateway uninstall          # حذف سرویس systemd، نه خود Hermes و پروفایل‌ها
-# hermes gateway restart            # ری‌استارت Gateway مرکزی و قطع موقت پروفایل‌های مشترک
-# hermes gateway status             # وضعیت، PID و آدرس API
-# hermes gateway list               # نمایش Gatewayها و پروفایل‌ها
-# hermes gateway run                # نصب مستقیم: اجرای دستی در foreground؛ ابتدا سرویس را stop کن
-# Ctrl+C                            # توقف اجرای دستی؛ ترمینال در اختیار Gateway است
-# --all فقط Host را مدیریت می‌کند، نه Gatewayهای مستقل.
-
-# 3. Multiplexer | یک Gateway برای چند پروفایل
-# ~/.hermes/config.yaml (default):
-# gateway:
-#   multiplex_profiles: true
-# unset: فعال‌سازی مشروط به Preflight؛ true صریح: عبور از Preflight.
-# false منسوخ است؛ standalone همچنان استثناست.
-# hermes gateway migrate --multiplex  # ادغام Gatewayهای مستقل در Host
-
-# 4. Parking | کنترل یک پروفایل تحت Multiplexer
-# hermes -p bob gateway stop        # Park؛ ساخت gateway.parked
-# hermes -p bob gateway start       # Unpark؛ حذف marker
-# hermes -p bob gateway restart     # خواندن مجدد config؛ اگر Parked باشد، Unpark می‌شود
-# ~/.hermes/profiles/bob/gateway.parked  # marker بعد از Restart کل Host باقی می‌ماند
-# Host هر 30 ثانیه بررسی می‌کند؛ default قابل Park نیست.
-
-# 5. Standalone | Gateway اختصاصی (راهکار موقت)
-# ~/.hermes/profiles/alice/config.yaml:
-# gateway:
-#   standalone: true
-# ابتدا بررسی کن Host دیگر به Alice سرویس ندهد: hermes gateway list
-# hermes -p alice gateway install   # نصب سرویس مستقل در صورت نیاز
-# hermes -p alice gateway start     # اجرای Gateway مستقل
-# hermes -p alice gateway stop      # توقف Gateway مستقل، بدون Park
-# بازگشت: توقف Gateway مستقل، حذف standalone:true، سپس migrate --multiplex.
-
-# 6. replace / force | فقط برای شرایط خاص
-# hermes -p bob gateway run --replace
-# replace: جایگزینی کل پردازش سرویس‌دهنده Bob؛ اگر مشترک باشد، بقیه هم قطع می‌شوند.
-# hermes -p bob gateway run --force
-# force: تلاش برای اجرای پردازش جدا، بدون هماهنگی با Host و بدون Host Lock.
-# هیچ‌کدام تضمین اجرا نیستند؛ systemd، PID تکراری یا تداخل پورت ممکن است مانع شوند.
-# برای ری‌استارت معمول Bob در Multiplexer: hermes -p bob gateway restart
-
-# 7. systemd | نصب مستقیم (s6 نقش مشابه در Docker دارد)
-# systemctl --user start hermes-gateway    # اجرای سرویس در background
-# systemctl --user stop hermes-gateway     # توقف سرویس
-# systemctl --user restart hermes-gateway
-# systemctl --user status hermes-gateway --no-pager
-# systemctl --user enable hermes-gateway   # اجرای خودکار هنگام بوت (با linger)
-# systemctl --user disable --now hermes-gateway # توقف و لغو اجرای خودکار؛ نه حذف سرویس
-# journalctl --user -u hermes-gateway -f  # لاگ زنده
 
 # 8. API | Open WebUI
-# Multiplexer: http://127.0.0.1:8642/p/bob/v1
+# Default: http://127.0.0.1:8642/v1
+# Bob:     http://127.0.0.1:8642/p/bob/v1
 # Standalone: پورت آزاد جداگانه در صورت فعال بودن API (مثلاً 8650).
 # sudo ss -lntp 'sport = :8642'     # بررسی اشغال پورت
+
 # 9. Docker | s6 و foreground/background
 # docker compose up                 # Foreground: لاگ‌ها در ترمینال؛ Ctrl+C کانتینرها را متوقف می‌کند
 # docker compose up -d              # Background: کانتینرها مستقل از ترمینال اجرا می‌شوند
@@ -78,6 +19,78 @@
 # docker-compose.yml (دو حالت جایگزین برای command):
 # command: ["gateway", "run"]                    # تحت نظارت s6؛ بازیابی خودکار پس از Crash
 # command: ["gateway", "run", "--no-supervise"]  # اجرای مستقیم Gateway؛ بدون بازیابی توسط s6
-# در حالت دوم، خروج Gateway باعث خروج کانتینر می‌شود؛ restart policy داکر مستقل است.
+# گزینه --no-supervise و رفتار آن هنوز روی نسخه فعلی ما تأیید نشده؛ قبل از استفاده بررسی شود.
+# در صورت پشتیبانی از حالت دوم، خروج Gateway اصلی می‌تواند باعث خروج کانتینر شود؛ restart policy داکر مستقل است.
 # -d مربوط به اتصال ترمینال Docker است؛ --no-supervise مربوط به نظارت s6 بر Gateway است.
-# Dashboard: Volume مشترک + pid: "service:gateway" برای تشخیص وضعیت Gateway.
+# Dashboard: Volume مشترک + pid: "service:gateway" برای تشخیص وضعیت Gateway (آزمایش‌شده).
+
+# 10. s6 Supervisor | بررسی سرویس‌ها در Docker
+# ls -la /run/hermes-service/           # مشاهده Service Slotهای ثبت‌شده
+# ps aux | grep '[s]6'                  # مشاهده پردازش‌های Supervisor
+# cat /run/hermes-service/gateway-bob/run # مشاهده دستور واقعی سرویس (مثلاً run --replace)
+# Service Slot: تعریف سرویس؛ وجود آن به معنی اجرای Gateway مستقل نیست.
+# Service Process: پردازش واقعی Gateway در حال اجرا.
+# در Docker ساخت پروفایل می‌تواند Slot را خودکار ثبت کند؛ در Multiplexer فقط Host باید Gateway فعال داشته باشد.
+# مسیر /command/s6-svstat هنوز در کانتینر فعلی تأیید نشده است.
+# command -v s6-svstat || ls -l /command/s6-svstat # بررسی محل ابزار
+# for svc in /run/hermes-service/gateway-*; do
+#     echo "=== $(basename "$svc") ==="
+#     /command/s6-svstat "$svc"
+# done
+# بررسی وضعیت Up/Down همه Slotها؛ در صورت تفاوت مسیر، دستور ابزار را اصلاح کن.
+# /run/hermes-service/gateway-bob/down  # جلوگیری از شروع خودکار Gateway مستقل توسط s6
+# down با gateway.parked فرق دارد: اولی مربوط به Supervisor، دومی مربوط به سرویس‌دهی Multiplexer است.
+
+# 11. Troubleshooting | عیب‌یابی Gateway
+# hermes doctor                        # بررسی سلامت و مشکلات Hermes
+# hermes --version                     # مشاهده نسخه نصب‌شده
+# ps -eo pid,ppid,user,stat,args | grep '[g]ateway run' # پردازش‌های واقعی Gateway و والد آن‌ها
+# jq . /opt/data/gateway_state.json   # وضعیت Runtime مربوط به Multiplexer
+# jq '.served_profiles' /opt/data/gateway_state.json # پروفایل‌های تحت سرویس Gateway مرکزی
+# tail -n 100 /opt/data/logs/gateways/default/current # لاگ سرویس مرکزی s6، در صورت وجود
+# tail -n 100 /opt/data/logs/gateways/bob/current # لاگ سرویس مستقل Bob، در صورت وجود
+# gateway_replace_ownership_unproven: مالکیت پردازش موردنظر برای Replace اثبات نشده است.
+
+# 12. Cron | بررسی Scheduler هر پروفایل
+# hermes -p bob cron status            # وضعیت Scheduler، Host PID و Heartbeat
+# hermes -p bob cron list              # وظایف زمان‌بندی‌شده Bob
+# Running بودن Gateway لزوماً به معنی سالم بودن Cron نیست.
+
+# 13. Shared API | احراز هویت مستقل (مسیرهای API در بخش 8)
+# /opt/data/.env                       # API_SERVER_KEY پروفایل default
+# /opt/data/profiles/bob/.env          # API_SERVER_KEY پروفایل Bob
+# HTTP Listener مشترک است؛ API Key هر پروفایل مستقل است.
+# نبود API Key در پروفایل فرعی باعث رد درخواست می‌شود (Fail-Closed).
+# API Server مستقل را برای پروفایل Multiplexed فعال نکن.
+# read -rsp 'Bob API key: ' BOB_API_KEY; echo # دریافت کلید بدون نمایش در ترمینال
+# curl -sS -w '\nHTTP %{http_code}\n' http://127.0.0.1:8642/p/bob/v1/models \
+#     -H "Authorization: Bearer ${BOB_API_KEY}"
+# آزمایش API پروفایل Bob با کلید اختصاصی آن
+# unset BOB_API_KEY                    # حذف متغیر موقت از Shell
+# curl -s 'http://127.0.0.1:9119/api/status?profile=bob' \
+#     | jq '.gateway_shared_with'
+# مشاهده پروفایل‌های دارای Gateway مشترک از طریق Dashboard
+
+# 14. Webhooks | مسیریابی در Multiplexer
+# hermes webhook ls                    # مشاهده Webhook Subscriptionها
+# hermes webhook subscribe NAME --route-profile bob # ثبت Webhook برای Bob در Gateway مرکزی
+# http://host:8642/p/bob/webhooks/NAME
+# از --route-profile استفاده کن، نه -p bob.
+
+# 15. Streaming | تنظیمات مستقل پاسخ
+# hermes -p bob config set streaming.enabled true # فعال‌سازی Streaming اختصاصی Bob
+# تنظیمات Streaming هنگام شروع Gateway بارگذاری می‌شوند.
+
+# 16. Docker | نتایج آزمایش‌های عملی
+# Multiplexer                          : OK
+# Automatic s6 Service Slot            : OK
+# Migration --multiplex                : OK (ادغام پنج پروفایل با PID مشترک)
+# install --force (independent gateway): FAILED (پردازش مستقل ایجاد نشد)
+# start --force alongside Multiplexer  : FAILED (Host از سرویس خارج شد)
+# run --force alongside Multiplexer    : NOT VERIFIED (اجرای پایدار تأیید نشد)
+# run --replace without disruption     : FAILED (سرویس سایر پروفایل‌ها قطع شد)
+# start --all (all independent gateways): NOT SUPPORTED (فقط مدیریت Host)
+# این نتایج محدود به نسخه Docker آزمایش‌شده هستند؛ موارد تأییدنشده را ناممکن فرض نکن.
+# در صورت خرابی معماری مشترک، Migration بخش 3 را بررسی کن.
+# Migration ممکن است Gatewayهای مستقل را متوقف و Host را ری‌استارت کند؛ قبل از تأیید، Plan را بخوان.
+
