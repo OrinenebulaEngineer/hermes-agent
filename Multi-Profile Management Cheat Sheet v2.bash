@@ -154,3 +154,148 @@
 # این نتایج محدود به نسخه Docker آزمایش‌شده هستند؛ موارد تأییدنشده را ناممکن فرض نکن.
 # در صورت خرابی معماری مشترک، Migration بخش 3 را بررسی کن.
 # Migration ممکن است Gatewayهای مستقل را متوقف و Host را ری‌استارت کند؛ قبل از تأیید، Plan را بخوان.
+
+# 17. Hot-serving | مدیریت پروفایل‌ها بدون Restart
+
+# hermes profile rename alice research  # تغییر نام پروفایل
+# hermes profile delete research        # حذف پروفایل و اطلاعات آن (مخرب)
+
+# ساخت، حذف و تغییر نام پروفایل بدون Restart کل Multiplexer انجام می‌شود.
+# Control Socket: اطلاع‌رسانی فوری تغییرات به Gateway.
+# Rescan: بررسی مجدد profiles/ هر 30 ثانیه به‌عنوان مکانیزم پشتیبان.
+# Tombstone: جلوگیری از ایجاد مجدد پروفایل حذف‌شده توسط Cron یا Adapter.
+# gateway.lock: رزرو پروفایل جدید توسط Multiplexer.
+# اگر state.db قابل باز شدن نباشد، پروفایل سرویس‌دهی نمی‌شود.
+# gateway.multiplex_profile_allowlist منسوخ شده است.
+
+
+# 18. Profile Routes | مسیریابی چند Agent با یک Bot مشترک
+
+# Multiplexer: یک Gateway Process برای چند Agent.
+# Profile Routes: یک Bot مشترک برای چند Agent.
+# Hot-serving: اضافه و حذف Agent بدون Restart.
+#
+# سه روش انتخاب Agent:
+# 1. Credential-based: براساس Bot Token اختصاصی.
+# 2. URL-based: براساس /p/<profile>/v1
+# 3. Profile Routes: براساس شناسه کاربر، گروه، کانال یا Thread.
+#
+# تنظیمات در config.yaml پروفایل default:
+# Native: ~/.hermes/config.yaml
+# Docker: /opt/data/config.yaml
+
+# gateway:
+#   multiplex_profiles: true
+#   profile_routes:
+#
+#     - name: grafana-admin
+#       platform: telegram
+#       user_id: "111"
+#       profile: grafana-custom
+#
+#     - name: grafana-docs-group
+#       platform: telegram
+#       chat_id: "-100123"
+#       profile: grafana-doc
+#
+#     - name: fallback
+#       platform: telegram
+#       profile: bob
+
+# user_id: شناسه فرستنده پیام.
+# chat_id: شناسه گروه، کانال یا مکالمه.
+# thread_id: شناسه Thread یا Topic.
+# guild_id: شناسه سرور یا Workspace (مثلاً Discord).
+# platform: پلتفرم ارتباطی.
+# profile: Agent مقصد.
+# bot_profile: پروفایل مالک Bot دریافت‌کننده پیام.
+#
+# شناسه کاربران و گروه‌ها توسط پلتفرم ارتباطی ایجاد می‌شوند، نه Hermes.
+# اعداد مثال بالا فرضی هستند.
+
+
+# 18.1. Routing Priority | اولویت مسیریابی
+
+# Specificity Score:
+# user_id   = 16
+# thread_id = 8
+# chat_id   = 4
+# guild_id  = 2
+# platform  = 0
+
+# مثال:
+# user_id + chat_id             = 20
+# user_id                       = 16
+# thread_id + chat_id + guild_id = 14
+# chat_id + guild_id            = 6
+# chat_id                       = 4
+# platform                      = 0 (Catch-all)
+
+# تمام شرط‌های یک Route باید برقرار باشند (AND).
+# مجموع امتیاز بالاتر = اولویت بیشتر.
+# امتیاز برابر = انتخاب اولین Route در YAML.
+# مسیریابی براساس Metadata پیام است، نه تحلیل محتوای پیام توسط LLM.
+# بدون Route مطابق: انتخاب default یا Agent فعال.
+# Route مطابق با Agent ناموجود: رد درخواست، بدون بازگشت به default.
+# user_id خالی یا null: Route نامعتبر.
+# بدون Multiplexer، profile_routes نادیده گرفته می‌شود.
+
+
+# 18.2. bot_profile | مسیریابی Bot اختصاصی یک پروفایل
+
+# به‌صورت پیش‌فرض Routeها روی Bot متعلق به default اعمال می‌شوند.
+# با bot_profile می‌توان پیام Bot یک Agent دیگر را مسیریابی کرد.
+
+# gateway:
+#   profile_routes:
+#     - name: bob-private-chat
+#       platform: telegram
+#       bot_profile: bob
+#       user_id: "111"
+#       profile: grafana-custom
+
+# Bot دریافت‌کننده: bob
+# Agent اجراکننده: grafana-custom
+
+
+# 18.3. Authentication / Authorization / Routing
+
+# Authentication: تشخیص هویت کاربر.
+# Authorization: بررسی مجاز بودن کاربر.
+# Routing: انتخاب Agent مقصد.
+#
+# Profile Routes جایگزین Authorization نیست.
+# Allowlist توسط Agent مالک Bot دریافت‌کننده بررسی می‌شود.
+# Agent مقصد نیازی به تکرار Allowlist مربوط به Shared Bot ندارد.
+# Catch-all: هدایت کاربران مجاز باقی‌مانده به Agent محدودتر.
+# user_id فقط در صورت احراز هویت فرستنده توسط Adapter قابل اعتماد است.
+# برای شناسه‌های محلی مانند Slack، user_id را با guild_id ترکیب کن.
+
+
+# 19. Shared Bot | محدودیت Cron و ارسال پیام
+
+# Route Type          | Inbound | Cron Delivery
+# ------------------------------------------------
+# chat_id             | YES     | YES
+# thread_id           | YES     | YES
+# guild_id + chat_id  | YES     | YES
+# guild_id            | YES     | NO
+# user_id             | YES     | NO
+# user_id Telegram DM | YES     | YES (استثنا)
+# Unrouted target     | Default | NO (برای Agent فرعی)
+
+# Cron فرستنده احرازشده ندارد؛ بنابراین user_id معمولاً کافی نیست.
+# ارسال Cron از Shared Bot فقط به مقصد اختصاص‌یافته به Agent مجاز است.
+# send_message در جریان Turn می‌تواند به مکالمه ورودی همان Turn پاسخ دهد.
+# ارسال به سایر Chatها و Threadها تابع Routeهای تعریف‌شده است.
+# Webhook Delivery استثنای مکالمه جاری را ندارد.
+# Agent فرعی بدون Bot اختصاصی می‌تواند از Shared Bot استفاده کند.
+# Bot Token مشترک را در .env چند پروفایل تکرار نکن.
+# Token تکراری باعث duplicate_credential و غیرفعال شدن Adapter می‌شود.
+#
+# WhatsApp: شماره تلفن، JID و LID پس از نگاشت هویت معادل هستند.
+# Discord: از Routeهای متناقض بین Thread و Parent Channel اجتناب کن.
+#
+# وضعیت آزمایش در Docker:
+# Hot-serving / Profile Routes / Shared Bot: NOT VERIFIED
+# مطالب این بخش براساس مستندات رسمی Hermes هستند.
