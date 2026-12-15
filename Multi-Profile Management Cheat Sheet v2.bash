@@ -404,3 +404,71 @@
 # نام کلید Model را متناسب با نسخه و ساختار کانفیگ بررسی کن.
 # پس از تغییر .env یا config.yaml، Gateway مربوطه را Restart کن.
 # فایل‌های .env و اعتبارنامه‌ها را در GitHub قرار نده.
+
+# 26. Host Awake | جلوگیری از Sleep و توقف سرویس پس از Logout
+
+# Linux:
+# systemd-inhibit --what=idle:sleep --who=hermes \
+#   --why="gateways running" sleep infinity &
+# جلوگیری از Sleep تا زمانی که پردازش نگهدارنده فعال است.
+
+# systemd-inhibit --list               # مشاهده Inhibitorهای فعال
+
+# sudo loginctl enable-linger "$USER"  # فعال‌سازی User Manager بدون Login
+# loginctl show-user "$USER" -p Linger # بررسی وضعیت Linger
+# sudo loginctl disable-linger "$USER" # غیرفعال‌سازی Linger
+
+# Linger مانع Sleep نمی‌شود.
+# برای اجرای Gateway پس از Reboot، سرویس باید Enable باشد.
+
+# macOS:
+# caffeinate -dis                     # جلوگیری از Sleep
+# caffeinate -dis -t 28800            # جلوگیری از Sleep به مدت 8 ساعت
+# caffeinate -i -w $(cat ~/.hermes/gateway.pid) &
+# جلوگیری از Idle Sleep تا زمان خروج PID مربوطه
+
+# nohup caffeinate -dis >/dev/null 2>&1 &
+# disown                              # اجرای مستقل از ترمینال
+
+# pmset -g assertions                 # بررسی Sleep Inhibitorها
+# pkill caffeinate                     # توقف تمام پردازش‌های caffeinate
+
+# Docker:
+# Sleep سیستم توسط Host OS مدیریت می‌شود.
+# s6: بازیابی Gateway پس از Crash.
+# Docker Restart Policy: بازیابی کانتینر.
+# Detached Mode: ادامه اجرا پس از خروج از ترمینال.
+
+
+# 27. Token-conflict Safety | جلوگیری از تداخل Bot Token
+
+# هر Adapter مستقل باید اعتبارنامه اختصاصی داشته باشد.
+# Standalone: Token تکراری مانع اجرای Gateway دوم می‌شود.
+# Multiplexer: فقط Adapter تکراری غیرفعال می‌شود.
+# Runtime Error: duplicate_credential
+# Shared Bot: فقط یک Token + profile_routes برای چند Agent.
+
+# بررسی محل تعریف Tokenها بدون نمایش مقدار محرمانه:
+# grep -H -oE '^(TELEGRAM_BOT_TOKEN|DISCORD_BOT_TOKEN)=' \
+#   /opt/data/.env /opt/data/profiles/*/.env
+
+# دستور بالا فقط محل تعریف Token را نشان می‌دهد.
+# برای تشخیص تکراری بودن، مقادیر باید به‌صورت امن مقایسه شوند.
+# از انتشار Tokenها در Terminal Log یا GitHub خودداری کن.
+
+
+# 28. Migration | گزینه‌های تکمیلی مهاجرت
+
+# hermes gateway migrate --multiplex --dry-run
+# نمایش برنامه مهاجرت و موانع، بدون تغییر سیستم.
+
+# hermes gateway migrate --multiplex -y
+# اجرای مهاجرت بدون تأیید تعاملی.
+
+# hermes update
+# به‌روزرسانی Hermes و تلاش برای مهاجرت خودکار طبق مستندات.
+
+# Half-migrated: Flag فعال است ولی Gateway مستقل باقی مانده.
+# اجرای مجدد Migration می‌تواند مهاجرت ناقص را تکمیل کند.
+# gateway.standalone: true توسط Migration محترم شمرده می‌شود.
+# دستور معکوس migrate --standalone وجود ندارد.
