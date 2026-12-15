@@ -472,3 +472,81 @@
 # اجرای مجدد Migration می‌تواند مهاجرت ناقص را تکمیل کند.
 # gateway.standalone: true توسط Migration محترم شمرده می‌شود.
 # دستور معکوس migrate --standalone وجود ندارد.
+
+# 29. Automatic Migration | کنترل مهاجرت خودکار
+
+# hermes config set gateway.auto_multiplex_migration false
+# غیرفعال کردن مهاجرت خودکار هنگام Update یا اضافه شدن Agent دوم.
+
+# hermes config set gateway.auto_multiplex_migration true
+# فعال‌سازی مجدد مهاجرت خودکار؛ بررسی در Rescan بعدی (حدود 30 ثانیه).
+
+# gateway.multiplex_profiles       : فعال بودن Multiplexer
+# gateway.auto_multiplex_migration: اجازه مهاجرت خودکار
+# gateway.standalone              : خروج یک پروفایل از Multiplexer
+
+# auto_multiplex_migration:false یک Multiplexer فعال را خاموش نمی‌کند.
+# Migration دستی همچنان قابل اجراست.
+# /etc/hermes/config.yaml نسبت به کانفیگ Agent اولویت دارد.
+
+# شرایط Automatic Migration هنگام hermes update:
+# - حداقل دو Agent
+# - وجود Gateway یا سرویس مستقل فرعی
+# - Multiplexing غیرفعال
+# - مجاز بودن مهاجرت خودکار
+# - نبود Blocker یا Boundary
+
+
+# 30. Migration Boundaries | مرزهای مهاجرت خودکار
+
+# Different UNIX User       : مهاجرت خودکار انجام نمی‌شود.
+# Different Service Manager : مهاجرت خودکار انجام نمی‌شود.
+# Different Service Scope   : user/system systemd
+# Multiple Installed Units  : چند سرویس برای یک Agent
+# Unknown Service Owner     : مالک سرویس نامشخص
+# External HERMES_HOME      : خارج از profiles/ اصلی
+
+# Boundary: نیازمند تصمیم اپراتور برای Migration دستی.
+# Blocker : مانع فنی که باید قبل از Migration برطرف شود.
+# Duplicate Bot Token و HTTP Adapter ناسازگار از Blockerها هستند.
+# Migration ممکن است OS-level Isolation را با In-process Isolation
+# جایگزین کند؛ این تصمیم باید آگاهانه باشد.
+
+
+# 31. Docker Migration | رفتار s6
+
+# Named Service Slot در Boot کانتینر در حالت Down ثبت می‌شود.
+# autostart پروفایل‌های فرعی به Root Slot منتقل می‌شود.
+# Slot ثبت‌شده ولی Down مانع Migration نیست.
+# Slot فعال فرعی هنگام Migration متوقف می‌شود.
+
+# عملیات داخلی Hermes هنگام Migration:
+# s6-svc -d /run/hermes-service/gateway-bob
+# ایجاد فایل down برای جلوگیری از اجرای مجدد سرویس مستقل.
+# Restart سرویس مرکزی gateway-default.
+
+# دستورات داخلی بالا را برای Migration معمولی دستی اجرا نکن.
+# از دستور رسمی hermes gateway migrate --multiplex استفاده کن.
+# نبود Root Slot: نیازمند Restart کانتینر.
+# Migration معمولی داخل Docker نیازمند Restart کانتینر نیست.
+
+
+# 32. Migration State | بررسی وضعیت مهاجرت
+
+# jq . /opt/data/gateway_migration.json
+# مشاهده اطلاعات وضعیت قبلی Migration در Docker.
+
+# jq . ~/.hermes/gateway_migration.json
+# مشاهده اطلاعات Migration در نصب Native.
+
+# gateway_migration.json برای ثبت وضعیت قبلی و بازیابی مهاجرت است.
+# served_profiles معیار تأیید سرویس‌دهی موفق Multiplexer است.
+
+# تغییر API پس از Migration:
+# Before: http://host:8650/v1
+# After:  http://host:8642/p/bob/v1
+# API Key بدون تغییر؛ Base URL کلاینت باید اصلاح شود.
+
+# Profile Clone:
+# Clone معمولی Bot Token و Allowlist مبدا را کپی نمی‌کند.
+# این رفتار از تداخل اعتبارنامه‌ها هنگام Migration جلوگیری می‌کند.
